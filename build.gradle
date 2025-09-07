@@ -1,0 +1,110 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'edu.wpi.first.GradleRIO' version '2025.3.2'
+}
+
+java {
+    toolchain {
+        // WPILib (and roboRIO) target Java 17
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+    withSourcesJar()
+    withJavadocJar()
+}
+
+// Use existing flat 'src' directory (contains com/libquail/*.java) instead of default src/main/java
+sourceSets {
+    main {
+        java {
+            setSrcDirs(['src'])
+        }
+        resources { // if you add resources later, put them under src/resources or similar
+            // leave empty for now
+        }
+    }
+    test {
+        java {
+            setSrcDirs(['test']) // optional future test directory
+        }
+    }
+}
+
+group = 'com.libquail'
+version = '0.1.0'
+
+dependencies {
+    // Pull in WPILib API for Angle/Units etc. Marked compileOnly so we don't bundle it into the library jar.
+    compileOnly wpi.java.deps.wpilib()
+    // (Optional) If you need vendor libraries for compiling future helpers, add them similarly as compileOnly.
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+repositories {
+    // GradleRIO already injects the FRC Maven repos; keep mavenCentral for any general dependencies.
+    mavenCentral()
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            groupId = project.group
+            artifactId = 'libquail'
+            version = project.version
+            pom {
+                name = 'LibQuail'
+                description = 'Utility helpers for FRC Java teams.'
+                url = 'https://github.com/azureiangh/libquail'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://opensource.org/licenses/MIT'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'azureiangh'
+                        name = 'Nathan Hornby'
+                    }
+                }
+                scm {
+                    url = 'https://github.com/azureiangh/libquail'
+                    connection = 'scm:git:git://github.com/azureiangh/libquail.git'
+                    developerConnection = 'scm:git:ssh://github.com/azureiangh/libquail.git'
+                }
+            }
+        }
+    }
+    repositories {
+        // Example local directory repo for testing
+        maven {
+            name = 'local'
+            url = layout.buildDirectory.dir('repo')
+        }
+    }
+}
+
+// Convenience task to build a distributable jar
+tasks.register('buildLib') {
+    group = 'build'
+    description = 'Assembles the library (jar + sources + javadoc).'
+    dependsOn tasks.named('build')
+}
+
+tasks.named('jar') {
+    manifest {
+        attributes(
+            'Implementation-Title': 'LibQuail',
+            'Implementation-Version': project.version,
+            'Automatic-Module-Name': 'com.libquail'
+        )
+    }
+    // Ensure only our classes (no fat jar) so teams rely on their own WPILib version.
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+test {
+    useJUnitPlatform()
+}
